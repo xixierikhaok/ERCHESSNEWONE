@@ -1,4 +1,4 @@
-name: Build ERCHESS APK
+name: Build OnlyChess APK
 
 on:
   push:
@@ -24,49 +24,19 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Compile Stockfish for arm64 (uses preinstalled Android NDK)
-        run: |
-          export PATH="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
-          git clone --depth 1 https://github.com/official-stockfish/Stockfish.git /tmp/stockfish
-          cd /tmp/stockfish/src
-          make net
-          make -j"$(nproc)" build ARCH=armv8 COMP=ndk
-          make strip ARCH=armv8 COMP=ndk
-          mkdir -p "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a"
-          cp stockfish "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libstockfish.so"
-
-      - name: Download lc0 (official Android build) and Maia weights (human-like engine)
-        run: |
-          mkdir -p "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a"
-          curl -L -o "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/liblc0.so" \
-            "https://github.com/LeelaChessZero/lc0/releases/download/v0.24.0-rc2/lc0-android-aarch64"
-          chmod +x "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/liblc0.so"
-
-          git clone --depth 1 https://github.com/CSSLab/maia-chess.git /tmp/maia-chess
-          WEIGHT_FILE=$(find /tmp/maia-chess -iname "maia-1500*.pb.gz" | head -n 1)
-          if [ -z "$WEIGHT_FILE" ]; then
-            echo "Tidak ketemu file bobot Maia, cek struktur repo:"
-            find /tmp/maia-chess -iname "*.pb.gz" | head -n 20
-            exit 1
-          fi
-          mkdir -p "$GITHUB_WORKSPACE/app/src/main/assets"
-          cp "$WEIGHT_FILE" "$GITHUB_WORKSPACE/app/src/main/assets/maia-1500.pb.gz"
-
-      - name: Accept Android SDK licenses
-        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
-
-      - name: Grant execute permission for gradlew
-        run: |
-          if [ ! -f gradlew ]; then gradle wrapper --gradle-version 8.7; fi
-          chmod +x gradlew
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        working-directory: onlychess-android
+        run: gradle :app:assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ERCHESS-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: OnlyChess-debug
+          path: onlychess-android/app/build/outputs/apk/debug/app-debug.apk
     
 
